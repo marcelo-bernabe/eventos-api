@@ -1,0 +1,1127 @@
+{
+  "info": {
+    "name": "CDY2204 - Eventos API (Semanas 1, 2 y 3)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Semana 1 - Eventos y compras",
+      "item": [
+        {
+          "name": "1. Listar eventos",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/eventos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "eventos"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "2. Obtener evento por id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/eventos/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "eventos",
+                "1"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "3. Crear evento",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/eventos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "eventos"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Obra de Teatro Clásico\",\n  \"fecha\": \"2026-12-20\",\n  \"precio\": 15000,\n  \"lugar\": \"Teatro Municipal\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "4. Comprar entradas (resumen)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/compras",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "compras"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"eventoId\": 1,\n  \"nombreCliente\": \"Juan Pérez\",\n  \"emailCliente\": \"juan.perez@mail.com\",\n  \"cantidad\": 3\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const r = pm.response.json();",
+                  "pm.collectionVariables.set('numeroResumen', r.numeroResumen);",
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "pm.test('total = unitario x cantidad', () => pm.expect(r.precioTotal).to.eql(r.precioUnitario * r.numeroEntradas));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5. Listar compras",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/compras",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "compras"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "6. Obtener resumen de compra",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/compras/{{numeroResumen}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "compras",
+                "{{numeroResumen}}"
+              ]
+            },
+            "description": ""
+          }
+        }
+      ]
+    },
+    {
+      "name": "Semana 2 - Resumen y S3",
+      "item": [
+        {
+          "name": "1. Generar archivo PDF del resumen (Send and Download)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/resumenes/{{numeroResumen}}/archivo",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "resumenes",
+                "{{numeroResumen}}",
+                "archivo"
+              ]
+            },
+            "description": "Usa la flecha del botón Send > 'Send and Download' para guardar el PDF en tu computador."
+          }
+        },
+        {
+          "name": "2. Subir resumen a S3 (generado desde BD)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/resumenes/{{numeroResumen}}/s3",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "resumenes",
+                "{{numeroResumen}}",
+                "s3"
+              ]
+            },
+            "description": "Crea la carpeta {numeroResumen}/ en el bucket con el PDF dentro."
+          }
+        },
+        {
+          "name": "2b. Subir resumen a S3 (archivo desde mi PC)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/resumenes/{{numeroResumen}}/s3",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "resumenes",
+                "{{numeroResumen}}",
+                "s3"
+              ]
+            },
+            "description": "Body form-data, key 'archivo' tipo File: selecciona el PDF descargado en el paso 1. Úsalo con un resumen que aún no esté en S3.",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "archivo",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "3. Consultar archivos del bucket",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/resumenes/s3",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "resumenes",
+                "s3"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "4. Descargar resumen desde S3 (Send and Download)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/resumenes/{{numeroResumen}}/s3",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "resumenes",
+                "{{numeroResumen}}",
+                "s3"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "5. Corregir compra en BD (error en cantidad)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/compras/{{numeroResumen}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "compras",
+                "{{numeroResumen}}"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"eventoId\": 1,\n  \"nombreCliente\": \"Juan Pérez\",\n  \"emailCliente\": \"juan.perez@mail.com\",\n  \"cantidad\": 5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "6. Modificar resumen en S3 (regenerado con datos corregidos)",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/resumenes/{{numeroResumen}}/s3",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "resumenes",
+                "{{numeroResumen}}",
+                "s3"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "6b. Modificar resumen en S3 (reemplazar con archivo)",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/resumenes/{{numeroResumen}}/s3",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "resumenes",
+                "{{numeroResumen}}",
+                "s3"
+              ]
+            },
+            "description": "form-data, key 'archivo' tipo File (PDF).",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "archivo",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "7. Eliminar resumen de S3",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/resumenes/{{numeroResumen}}/s3",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "resumenes",
+                "{{numeroResumen}}",
+                "s3"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "8. Eliminar de nuevo (valida existencia -> 404)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/resumenes/{{numeroResumen}}/s3",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "resumenes",
+                "{{numeroResumen}}",
+                "s3"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "9. Descargar resumen eliminado (-> 404)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/resumenes/{{numeroResumen}}/s3",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "resumenes",
+                "{{numeroResumen}}",
+                "s3"
+              ]
+            },
+            "description": ""
+          }
+        }
+      ]
+    },
+    {
+      "name": "Semana 3 - Tickets (EFS + S3) y estadísticas",
+      "item": [
+        {
+          "name": "1. Crear reserva (compra de 2 entradas)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/compras",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "compras"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"eventoId\": 1,\n  \"nombreCliente\": \"Juan Pérez\",\n  \"emailCliente\": \"juan.perez@mail.com\",\n  \"cantidad\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const r = pm.response.json();",
+                  "pm.collectionVariables.set('numeroResumen', r.numeroResumen);",
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2. Generar tickets (EFS + subida automática a S3)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/tickets",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tickets"
+              ]
+            },
+            "description": "Genera un PDF por entrada en EFS (evento{id}/{usuario}/ticket{NNN}.pdf) y lo sube automáticamente a S3 con la misma ruta.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"numeroResumen\": {{numeroResumen}},\n  \"zona\": \"VIP\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const r = pm.response.json();",
+                  "pm.collectionVariables.set('ticketId', r[0].id);",
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "pm.test('ruta evento/usuario/ticket', () => pm.expect(r[0].keyS3).to.match(/^eventod+/[^/]+/ticketd{3,}.pdf$/));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3. Ver archivos en EFS (almacenamiento temporal)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tickets/efs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tickets",
+                "efs"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "4. Ver archivos en S3 por evento",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tickets/s3?eventoId=1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tickets",
+                "s3"
+              ],
+              "query": [
+                {
+                  "key": "eventoId",
+                  "value": "1"
+                }
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "5. Crear reserva sin subida automática",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/compras",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "compras"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"eventoId\": 2,\n  \"nombreCliente\": \"Ana Rojas\",\n  \"emailCliente\": \"ana.rojas@mail.com\",\n  \"cantidad\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('numeroResumen2', pm.response.json().numeroResumen);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6. Generar ticket solo en EFS (subirS3=false)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/tickets?subirS3=false",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tickets"
+              ],
+              "query": [
+                {
+                  "key": "subirS3",
+                  "value": "false"
+                }
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"numeroResumen\": {{numeroResumen2}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const r = pm.response.json();",
+                  "pm.collectionVariables.set('ticketId2', r[0].id);",
+                  "pm.test('estado GENERADO', () => pm.expect(r[0].estado).to.eql('GENERADO'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "7. Subir ticket a S3",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tickets/{{ticketId2}}/s3",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tickets",
+                "{{ticketId2}}",
+                "s3"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "7b. Subir de nuevo (ya existe -> 409)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tickets/{{ticketId2}}/s3",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tickets",
+                "{{ticketId2}}",
+                "s3"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "7c. Subir todos los pendientes de un evento",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tickets/s3?eventoId=2",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tickets",
+                "s3"
+              ],
+              "query": [
+                {
+                  "key": "eventoId",
+                  "value": "2"
+                }
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "8. Descargar un ticket desde S3 (Send and Download)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tickets/{{ticketId}}/descargar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tickets",
+                "{{ticketId}}",
+                "descargar"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "9. Descargar tickets por evento (ZIP)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tickets/descargar?eventoId=1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tickets",
+                "descargar"
+              ],
+              "query": [
+                {
+                  "key": "eventoId",
+                  "value": "1"
+                }
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "10. Descargar tickets por usuario (ZIP)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tickets/descargar?usuario=juan.perez@mail.com",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tickets",
+                "descargar"
+              ],
+              "query": [
+                {
+                  "key": "usuario",
+                  "value": "juan.perez@mail.com"
+                }
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "11. Modificar detalles del ticket (actualiza EFS y S3)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/tickets/{{ticketId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tickets",
+                "{{ticketId}}"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombreTitular\": \"María Soto\",\n  \"zona\": \"Platea\",\n  \"asiento\": \"F-12\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('versión incrementada', () => pm.expect(pm.response.json().versionArchivo).to.be.above(1));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "12. Descargar ticket modificado (Send and Download)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tickets/{{ticketId}}/descargar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tickets",
+                "{{ticketId}}",
+                "descargar"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "13. Historial de tickets (todos)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tickets/historial",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tickets",
+                "historial"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "13b. Historial filtrado por evento y usuario",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tickets/historial?eventoId=1&usuario=juan.perez@mail.com",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tickets",
+                "historial"
+              ],
+              "query": [
+                {
+                  "key": "eventoId",
+                  "value": "1"
+                },
+                {
+                  "key": "usuario",
+                  "value": "juan.perez@mail.com"
+                }
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "13c. Historial filtrado por estado y fechas",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tickets/historial?estado=SUBIDO_S3&desde=2026-01-01&hasta=2026-12-31",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tickets",
+                "historial"
+              ],
+              "query": [
+                {
+                  "key": "estado",
+                  "value": "SUBIDO_S3"
+                },
+                {
+                  "key": "desde",
+                  "value": "2026-01-01"
+                },
+                {
+                  "key": "hasta",
+                  "value": "2026-12-31"
+                }
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "14. Obtener ticket por id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tickets/{{ticketId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tickets",
+                "{{ticketId}}"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "15. Eliminar ticket específico (S3 + EFS)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tickets/{{ticketId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tickets",
+                "{{ticketId}}"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "15b. Eliminar de nuevo (-> 404)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tickets/{{ticketId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tickets",
+                "{{ticketId}}"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "15c. Historial de eliminados",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tickets/historial?estado=ELIMINADO",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tickets",
+                "historial"
+              ],
+              "query": [
+                {
+                  "key": "estado",
+                  "value": "ELIMINADO"
+                }
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "16. Estadísticas de ventas y reservas (todos los eventos)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/eventos/estadisticas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "eventos",
+                "estadisticas"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "17. Estadísticas de un evento",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/eventos/1/estadisticas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "eventos",
+                "1",
+                "estadisticas"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "18. Limpiar temporales de EFS ya respaldados en S3",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tickets/efs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tickets",
+                "efs"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "19. Health check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/actuator/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "actuator",
+                "health"
+              ]
+            },
+            "description": ""
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "numeroResumen",
+      "value": "1"
+    },
+    {
+      "key": "ticketId",
+      "value": "1"
+    },
+    {
+      "key": "ticketId2",
+      "value": "1"
+    },
+    {
+      "key": "numeroResumen2",
+      "value": "1"
+    }
+  ]
+}

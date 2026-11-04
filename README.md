@@ -1,0 +1,211 @@
+# Eventos API — Sistema de Gestión de Reservas de Eventos con Tickets
+
+CDY2204 Desarrollo Cloud Native · Semana 3: *Construyendo y desplegando una solución Cloud Native*
+
+Microservicio Spring Boot que gestiona eventos, reservas y **tickets personalizados**:
+
+- Los tickets (PDF) se **generan y almacenan temporalmente en Amazon EFS**, montado en la EC2 y compartido con el contenedor.
+- Se **suben automáticamente a Amazon S3** con la estructura `evento{id}/{usuario}/ticket{NNN}.pdf`.
+- Se pueden subir, descargar (por ticket, usuario o evento), modificar y eliminar, y se consulta su **historial con filtros**.
+- Se reportan **estadísticas de ventas y reservas por evento**.
+- **CI/CD:** cada push a `main` compila, ejecuta tests, publica la imagen en **Docker Hub** y la despliega en **EC2** con **GitHub Actions**.
+
+## Arquitectura
+
+```
+                 push a main
+ Desarrollador ─────────────► GitHub Actions ──(build + test)──► Docker Hub
+                                    │                               │ docker pull
+                                    └──────── SSH ────────► EC2 (Amazon Linux 2023)
+                                                            │  contenedor eventos-api :8080
+ Postman ──── HTTP :8080 ─────────────────────────────────► │   ├─ /app/efs  ◄── EFS (/mnt/efs/tickets, NFS 2049)
+                                                            │   ├─ S3 (rol LabInstanceProfile)
+                                                            │   └─ Oracle Autonomous DB (wallet)
+```
+
+Flujo de un ticket:
+
+```
+POST /api/tickets ──► PDF en EFS: /mnt/efs/tickets/evento1/juan.perez_mail.com/ticket001.pdf   (estado GENERADO)
+                  └─► subida automática a S3: s3://bucket/evento1/juan.perez_mail.com/ticket001.pdf (estado SUBIDO_S3)
+PUT    /api/tickets/{id} ──► regenera el PDF en EFS y reemplaza el objeto en S3 (versionArchivo + 1)
+DELETE /api/tickets/{id} ──► borra de S3 y EFS; el registro queda en el historial (estado ELIMINADO)
+```
+
+El usuario se deriva del email del cliente (`juan.perez@mail.com` → `juan.perez_mail.com`) para que sea un nombre de carpeta válido. Los filtros `usuario=` aceptan el email o el nombre de carpeta.
+
+## Tecnologías
+
+Java 17 · Spring Boot 3.3 (Web, Validation, Data JPA, Actuator) · Oracle Autonomous Database · AWS SDK v2 (S3) · Amazon EFS · OpenPDF · Docker · GitHub Actions · EC2
+
+## Estructura
+
+```
+src/main/java/cl/duoc/eventos
+├── controller   EventoController, CompraController, TicketController, ResumenController
+├── service      TicketService, TicketPdfService, EfsStorageService, S3StorageService,
+│                EstadisticaService, EventoService, CompraService, ResumenPdfService
+├── model        Evento, Compra, Ticket, EstadoTicket
+├── repository   EventoRepository, CompraRepository, TicketRepository
+├── dto          Requests y responses
+├── config       S3Config, DataInitializer
+└── exception    Manejo global de errores (400, 404, 409, 500, 502)
+.github/workflows/deploy.yml   Pipeline CI/CD
+scripts/setup-ec2.sh           Prepara la EC2 (Docker + montaje de EFS)
+postman/                       Colección de pruebas (semanas 1, 2 y 3)
+```
+
+## Endpoints
+
+### Tickets (semana 3)
+
+| Método | Ruta | Requisito | Descripción |
+|---|---|---|---|
+| POST | `/api/tickets` | Generar tickets | Body `{"numeroResumen": 1, "zona": "VIP"}`. Genera un ticket por entrada en EFS y lo **sube automáticamente a S3**. `?subirS3=false` lo deja solo en EFS. Si la reserva ya tiene tickets → 409 |
+| POST | `/api/tickets/{id}/s3` | Subir a S3 | Sube a S3 un ticket que está solo en EFS. Si ya está → 409 |
+| POST | `/api/tickets/s3?eventoId=&usuario=` | Subir a S3 | Sube todos los tickets pendientes del filtro |
+| GET | `/api/tickets/{id}/descargar` | Descargar | Descarga un ticket (PDF) desde S3 |
+| GET | `/api/tickets/descargar?eventoId=&usuario=` | Descargar por usuario o evento | ZIP con los tickets desde S3 |
+| PUT | `/api/tickets/{id}` | Modificar | Body `{"nombreTitular": "...", "zona": "...", "asiento": "..."}`. Regenera en EFS y reemplaza en S3 |
+| DELETE | `/api/tickets/{id}` | Eliminar | Borra de S3 y EFS; queda como ELIMINADO en el historial. Repetirlo → 404 |
+| GET | `/api/tickets/historial?eventoId=&usuario=&estado=&numeroResumen=&desde=&hasta=` | Historial | Historial de archivos generados con filtros (fechas `yyyy-MM-dd`, estado `GENERADO`/`SUBIDO_S3`/`ELIMINADO`) |
+| GET | `/api/tickets/{id}` | | Detalle del ticket |
+| GET | `/api/tickets/efs?eventoId=&usuario=` | EFS | Archivos presentes en el EFS |
+| GET | `/api/tickets/s3?eventoId=&usuario=` | S3 | Objetos presentes en el bucket |
+| DELETE | `/api/tickets/efs` | EFS temporal | Borra de EFS los tickets ya respaldados en S3 |
+| GET | `/api/eventos/estadisticas` | Estadísticas | Ventas y reservas de todos los eventos |
+| GET | `/api/eventos/{id}/estadisticas` | Estadísticas | Ventas y reservas de un evento |
+| GET | `/actuator/health` | | Estado de la app (usado por el pipeline) |
+
+Ejemplo de estadísticas:
+
+```json
+{ "eventoId": 1, "evento": "Concierto Rock Andino", "totalReservas": 2, "reservasConTicket": 2,
+  "reservasSinTicket": 0, "entradasVendidas": 3, "montoVendido": 75000.00, "clientesUnicos": 2,
+  "ticketsGenerados": 3, "ticketsActivos": 2, "ticketsEnS3": 2, "ticketsSoloEfs": 0, "ticketsEliminados": 1 }
+```
+
+### Eventos y reservas (semanas 1 y 2)
+
+| Método | Ruta | Descripción |
+|---|---|---|
+| GET / POST | `/api/eventos` | Lista / crea eventos |
+| GET | `/api/eventos/{id}` | Detalle de un evento |
+| POST | `/api/compras` | Crea una reserva: `{"eventoId":1,"nombreCliente":"Juan Pérez","emailCliente":"juan.perez@mail.com","cantidad":2}` |
+| GET / PUT | `/api/compras/{n}` | Consulta / corrige una reserva |
+| GET/POST/PUT/DELETE | `/api/resumenes/{n}/...` | Resumen de compra en PDF y en S3 (semana 2) |
+
+---
+
+## Guía de despliegue paso a paso (AWS Academy Learner Lab)
+
+> Todo en la región **us-east-1** y en la **VPC por defecto**.
+
+### 1. Bucket S3
+
+1. Consola AWS → **S3** → *Create bucket*.
+2. Nombre único, ej. `eventos-tickets-tunombre`. Deja el bloqueo de acceso público activado.
+3. Ese nombre va en `S3_BUCKET`.
+
+### 2. Security groups
+
+En **EC2 → Security Groups** crea dos:
+
+| Nombre | Reglas de entrada |
+|---|---|
+| `sg-eventos-ec2` | SSH 22 desde *My IP* (o 0.0.0.0/0 para que GitHub Actions pueda entrar), TCP 8080 desde 0.0.0.0/0 |
+| `sg-eventos-efs` | NFS 2049 con origen **`sg-eventos-ec2`** |
+
+> GitHub Actions se conecta por SSH desde IPs variables, por eso el puerto 22 debe quedar abierto a `0.0.0.0/0` (la autenticación es por llave).
+
+### 3. Amazon EFS
+
+1. Consola → **EFS** → *Create file system* → *Customize*.
+2. Nombre `eventos-efs`, VPC por defecto. En *Network access* deja los mount targets en todas las subredes y **reemplaza el security group por `sg-eventos-efs`**.
+3. Crea y anota el **File system ID** (`fs-xxxxxxxx`).
+
+### 4. Instancia EC2
+
+1. **Launch instance** → Amazon Linux 2023, `t2.micro`/`t3.small`.
+2. Key pair: crea una (`eventos-key.pem`) y guárdala.
+3. Network: VPC por defecto, IP pública habilitada, security group `sg-eventos-ec2`.
+4. *Advanced details → IAM instance profile*: **LabInstanceProfile** (da acceso a S3 sin escribir credenciales).
+5. Conéctate y prepara la instancia con el script del repo:
+   ```bash
+   scp -i eventos-key.pem scripts/setup-ec2.sh ec2-user@IP_PUBLICA:~
+   ssh -i eventos-key.pem ec2-user@IP_PUBLICA
+   bash setup-ec2.sh fs-xxxxxxxx     # instala Docker, monta el EFS en /mnt/efs
+   ```
+6. Base de datos, elige una opción:
+   - **Oracle Cloud:** copia el wallet a la EC2 (`scp -i eventos-key.pem -r wallet ec2-user@IP_PUBLICA:~/wallet`) y define las variables `DB_*` y `TNS_ADMIN`.
+   - **Sin Oracle:** usa `SPRING_PROFILES_ACTIVE=h2`. La base H2 queda en un archivo en `~/data` de la EC2 y se conserva entre despliegues.
+7. En la EC2 crea `~/eventos.env` a partir de [eventos.env.example](eventos.env.example) con tus valores.
+
+### 5. Docker Hub y GitHub Actions
+
+1. Docker Hub → *Account settings → Personal access tokens* → token **Read & Write**.
+2. Sube el proyecto a GitHub en la rama `main`.
+3. Repo → *Settings → Secrets and variables → Actions*:
+
+| Secret | Valor |
+|---|---|
+| `DOCKERHUB_USERNAME` | usuario de Docker Hub |
+| `DOCKERHUB_TOKEN` | token creado |
+| `EC2_HOST` | IP pública de la EC2 |
+| `EC2_USER` | `ec2-user` |
+| `EC2_SSH_KEY` | contenido completo del `.pem` |
+
+4. `git push` a `main`. El workflow:
+   1. compila y ejecuta los tests (incluye un test del flujo completo de tickets),
+   2. construye y publica `usuario/eventos-api:latest` y `usuario/eventos-api:<sha>` en Docker Hub,
+   3. por SSH verifica que el EFS esté montado, hace `docker pull`, recrea el contenedor con los volúmenes de EFS y wallet, y espera a que `/actuator/health` responda **UP**.
+5. Prueba: `http://IP_PUBLICA:8080/api/eventos`
+
+### Problemas frecuentes
+
+| Síntoma | Solución |
+|---|---|
+| El deploy falla con `ssh: handshake failed` / timeout | La IP de la EC2 cambió al reiniciar el lab → actualiza `EC2_HOST`. Revisa que el puerto 22 esté abierto |
+| `el EFS no está montado en /mnt/efs` | `sudo mount /mnt/efs`; si queda colgado, revisa que `sg-eventos-efs` permita 2049 desde `sg-eventos-ec2` |
+| 502 `Unable to load credentials` al usar S3 | La EC2 no tiene `LabInstanceProfile`, o el contenedor no alcanza los metadatos: EC2 → *Actions → Instance settings → Modify instance metadata options* → *Metadata response hop limit* = **2** |
+| 502 `Access Denied` en S3 | Revisa `S3_BUCKET` y `AWS_REGION` en `~/eventos.env` |
+| Health check DOWN por la base de datos | Revisa wallet en `~/wallet` y las variables `DB_*` |
+
+## Probar en el PC
+
+```bash
+# PowerShell: $env:AWS_ACCESS_KEY_ID="..." etc. (Learner Lab → AWS Details → AWS CLI)
+export AWS_ACCESS_KEY_ID=... AWS_SECRET_ACCESS_KEY=... AWS_SESSION_TOKEN=...
+export S3_BUCKET=eventos-tickets-tunombre
+mvn spring-boot:run -Dspring-boot.run.profiles=local   # H2 en memoria, EFS simulado en ./efs-local
+```
+
+Tests: `mvn test` (no requieren AWS: el flujo de tickets usa un S3 simulado en memoria).
+
+## Pruebas con Postman
+
+Importa [postman/CDY2204-eventos-api.postman_collection.json](postman/CDY2204-eventos-api.postman_collection.json) y cambia la variable `baseUrl` a `http://IP_PUBLICA:8080`. La carpeta **Semana 3** está ordenada para la demo y guarda `numeroResumen` y `ticketId` automáticamente. Para guardar un PDF o ZIP: **Send ▾ → Send and Download**.
+
+---
+
+## Guion del video (Teams), según la pauta
+
+| # | Criterio (puntos) | Qué mostrar |
+|---|---|---|
+| — | Intro | Integrantes, caso y diagrama de arquitectura |
+| 6 | Pipeline (20) | Hacer un cambio menor y `git push` a `main` → workflow en verde (build, tests, push, deploy, health) → imagen nueva en Docker Hub → `sudo docker ps` en la EC2 |
+| 1 | EFS (15) | Consola EFS (file system y mount targets), `df -h /mnt/efs` en la EC2. Postman 1–3: crear reserva, generar tickets, `GET /api/tickets/efs`, y `ls -R /mnt/efs/tickets` en la EC2 |
+| 2 | Subida a S3 (10) | Consola S3: carpetas `evento1/juan.perez_mail.com/ticket00N.pdf` creadas automáticamente. Postman 5–7: generar con `subirS3=false`, subir manualmente, 409 al repetir |
+| 4 | Descarga (10) | Postman 8–10: un ticket, ZIP por evento y ZIP por usuario; abrir los PDF |
+| 3 | Modificar en S3 (15) | Postman 11–12: cambiar titular/asiento → `versionArchivo` 2 → descargar y mostrar el PDF actualizado; en S3 cambia la fecha de modificación |
+| 5 | Historial (10) | Postman 13–13c: historial completo y con filtros por evento, usuario, estado y fechas |
+| — | Eliminar | Postman 15–15c: eliminar un ticket, mostrar que desaparece de S3 y EFS, 404 al repetir, y que queda en el historial como ELIMINADO |
+| — | Estadísticas | Postman 16–17: ventas y reservas por evento |
+| — | Temporal | Postman 18: limpiar EFS (ya respaldado en S3) y `GET /api/tickets/efs` vacío |
+| 7 | Cierre (20) | Resumen de cómo cada requisito quedó cubierto |
+
+## Entregables
+
+- Link del video de Teams.
+- Link del repositorio en GitHub.
+- `.zip` con la documentación: este README, la colección Postman y capturas (workflow en verde, Docker Hub, EC2, EFS, S3).

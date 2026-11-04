@@ -1,0 +1,10 @@
+target/
+.idea/
+.vscode/
+*.iml
+# Nunca subir credenciales ni el wallet de Oracle
+wallet/
+Wallet_*/
+*.env
+.env
+efs-local/

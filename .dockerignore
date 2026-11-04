@@ -1,0 +1,9 @@
+target
+.git
+.github
+wallet
+*.env
+postman
+docs
+efs-local
+scripts
