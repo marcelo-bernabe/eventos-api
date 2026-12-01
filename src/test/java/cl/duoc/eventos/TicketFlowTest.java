@@ -5,7 +5,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.MediaType;
@@ -14,6 +13,8 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.WebApplicationContext;
 import software.amazon.awssdk.core.ResponseBytes;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
@@ -35,14 +36,15 @@ import java.util.zip.ZipInputStream;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
  * Flujo completo de tickets: EFS real (carpeta temporal) + bucket S3 simulado en memoria.
  */
-@SpringBootTest
-@AutoConfigureMockMvc
+@SpringBootTest(properties = {"azure.tenant-id=tenant-test", "azure.client-id=client-test"})
 @ActiveProfiles("local")
 class TicketFlowTest {
 
@@ -61,14 +63,18 @@ class TicketFlowTest {
         r.add("app.efs.path", EFS::toString);
     }
 
-    @Autowired MockMvc mvc;
+    @Autowired WebApplicationContext ctx;
     @Autowired ObjectMapper json;
     @MockBean S3Client s3;
 
+    private MockMvc mvc;
     private final Map<String, byte[]> bucket = new ConcurrentHashMap<>();
 
     @BeforeEach
     void s3EnMemoria() {
+        // Todas las peticiones del flujo van con un JWT válido (la seguridad se prueba en SecurityTest)
+        mvc = MockMvcBuilders.webAppContextSetup(ctx).apply(springSecurity())
+                .defaultRequest(get("/").with(jwt())).build();
         when(s3.putObject(any(PutObjectRequest.class), any(RequestBody.class))).thenAnswer(inv -> {
             PutObjectRequest r = inv.getArgument(0);
             RequestBody b = inv.getArgument(1);

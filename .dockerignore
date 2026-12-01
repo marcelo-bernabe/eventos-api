@@ -7,3 +7,6 @@ postman
 docs
 efs-local
 scripts
+data-local
+apigateway
+docker-compose.yml

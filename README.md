@@ -1,6 +1,6 @@
 # Eventos API — Sistema de Gestión de Reservas de Eventos con Tickets
 
-CDY2204 Desarrollo Cloud Native · Semana 3: *Construyendo y desplegando una solución Cloud Native*
+CDY2204 Desarrollo Cloud Native · Semana 3: *Construyendo y desplegando una solución Cloud Native* · Semana 6: *gestión de usuario y componentes* ([ver sección Semana 6](#semana-6--api-gateway--azure-ad))
 
 Microservicio Spring Boot que gestiona eventos, reservas y **tickets personalizados**:
 
@@ -34,9 +34,72 @@ DELETE /api/tickets/{id} ──► borra de S3 y EFS; el registro queda en el hi
 
 El usuario se deriva del email del cliente (`juan.perez@mail.com` → `juan.perez_mail.com`) para que sea un nombre de carpeta válido. Los filtros `usuario=` aceptan el email o el nombre de carpeta.
 
+## Semana 6 · API Gateway + Azure AD
+
+```
+Postman ──(1) client credentials──► Azure AD (Entra ID) ──► token JWT
+   │
+   └──(2) Authorization: Bearer <JWT>──► AWS API Gateway (HTTP API)
+                                          │ autorizador JWT: valida emisor (tenant) y audiencia (app)
+                                          │ sin token / token inválido → 401 (no llega al backend)
+                                          └──► EC2 :8080  Spring Boot + Spring Security
+                                                 valida firma, expiración, emisor y audiencia otra vez
+```
+
+- **Spring Security** ([SecurityConfig.java](src/main/java/cl/duoc/eventos/config/SecurityConfig.java)): todos los endpoints exigen un JWT de Azure AD. Solo `/actuator/health` es público (lo usa el pipeline). Opcionalmente exige un App Role (`AZURE_ROL_REQUERIDO`).
+- **API Gateway**: [apigateway/eventos-api-gateway.openapi.json](apigateway/eventos-api-gateway.openapi.json) registra las 28 rutas del backend con un autorizador JWT de Azure AD.
+- **Docker**: `docker compose up --build` para desarrollo local ([docker-compose.yml](docker-compose.yml)); en la nube, la misma imagen se despliega en EC2 con el pipeline.
+- **Postman**: [postman/CDY2204-semana6-apigateway-azuread.postman_collection.json](postman/CDY2204-semana6-apigateway-azuread.postman_collection.json).
+
+### 1. Azure AD (Microsoft Entra ID)
+
+1. portal.azure.com → **Microsoft Entra ID** → *Overview*: copia el **Tenant ID**.
+2. **App registrations → New registration**: nombre `eventos-api`, *Accounts in this organizational directory only*, sin Redirect URI → **Register**. Copia el **Application (client) ID**.
+3. **Expose an API → Application ID URI → Add**: acepta `api://<client-id>` → **Save**.
+4. **Manifest**: cambia `"requestedAccessTokenVersion"` (dentro de `"api"`) de `null` a `2` → **Save**. En el formato antiguo del manifest la propiedad se llama `"accessTokenAcceptedVersion"`, en la raíz. Así el token es v2.0 y su emisor es `https://login.microsoftonline.com/<tenant>/v2.0`, el que espera el API Gateway.
+5. **Certificates & secrets → New client secret** → copia el **Value** (solo se muestra una vez).
+6. *(Opcional, autorización por rol)* **App roles → Create app role**: *Display name* `Gestion de tickets`, *Allowed member types* **Applications**, *Value* `Tickets.Gestion`. Luego **API permissions → Add a permission → My APIs → eventos-api → Application permissions → Tickets.Gestion → Add** → **Grant admin consent**. Requiere ser administrador del tenant.
+
+### 2. Backend en la EC2
+
+Agrega a `~/eventos.env` en la EC2 (antes del push, o la app no arranca):
+
+```
+AZURE_TENANT_ID=<tenant-id>
+AZURE_CLIENT_ID=<client-id>
+# AZURE_ROL_REQUERIDO=Tickets.Gestion   (solo si hiciste el paso 6)
+```
+
+Haz push a `main`: el pipeline despliega la versión securitizada.
+
+### 3. AWS API Gateway (HTTP API)
+
+1. En [apigateway/eventos-api-gateway.openapi.json](apigateway/eventos-api-gateway.openapi.json) reemplaza `REEMPLAZAR_IP_EC2`, `REEMPLAZAR_TENANT_ID` y `REEMPLAZAR_CLIENT_ID` (VS Code: `Ctrl+H` → *Replace All*).
+2. Consola → **API Gateway → Create API → HTTP API → Import** → sube el archivo → **Import**.
+3. Revisa:
+   - **Routes**: las 28 rutas, cada una con el autorizador `azure-ad-jwt` (excepto `/actuator/health`).
+   - **Authorization**: autorizador **JWT** con *Issuer* `https://login.microsoftonline.com/<tenant>/v2.0` y *Audience* `<client-id>`.
+   - **Integrations**: HTTP URI `http://<IP-EC2>:8080` con el mapeo `overwrite:path = $request.path`.
+4. **Stages**: si no existe, crea el stage `$default` con *Enable automatic deployment*.
+5. Copia la **Invoke URL** (`https://xxxx.execute-api.us-east-1.amazonaws.com`).
+
+> Si la IP de la EC2 cambia al reiniciar el lab, edita la integración (o reimporta el archivo con *Overwrite*). Para evitarlo, asigna una **Elastic IP** a la EC2.
+
+### 4. Postman
+
+Importa la colección de la semana 6 y completa sus variables: `gatewayUrl`, `ec2Url`, `tenantId`, `clientId` y `clientSecret` (no guardes el secret en el repositorio). Ejecuta en orden:
+
+| # | Petición | Resultado esperado |
+|---|---|---|
+| 0 | Obtener token de Azure AD | 200 con `access_token` (se guarda solo). Puedes decodificarlo en [jwt.ms](https://jwt.ms) |
+| 1 | Sin token | **401** del API Gateway |
+| 2–8 | Reserva, generar, subir a S3, modificar, descargar, eliminar, estadísticas | 200/201 a través del API Gateway con el token |
+| 9 | Directo a la EC2 sin token | **401** de Spring Security |
+| 10 | Token falso | **401** |
+
 ## Tecnologías
 
-Java 17 · Spring Boot 3.3 (Web, Validation, Data JPA, Actuator) · Oracle Autonomous Database · AWS SDK v2 (S3) · Amazon EFS · OpenPDF · Docker · GitHub Actions · EC2
+Java 17 · Spring Boot 3.3 (Web, Validation, Data JPA, Actuator, Security + OAuth2 Resource Server) · Azure AD (Entra ID) · AWS API Gateway · Oracle Autonomous Database · AWS SDK v2 (S3) · Amazon EFS · OpenPDF · Docker · GitHub Actions · EC2
 
 ## Estructura
 

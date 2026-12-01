@@ -1,0 +1,592 @@
+{
+  "openapi": "3.0.1",
+  "info": {
+    "title": "eventos-api-gateway",
+    "version": "1.0",
+    "description": "Sistema de Gestión de Reservas de Eventos con Tickets - securitizado con Azure AD"
+  },
+  "paths": {
+    "/api/tickets": {
+      "post": {
+        "summary": "Generar tickets (EFS + subida automática a S3)",
+        "security": [
+          {
+            "azure-ad-jwt": []
+          }
+        ],
+        "x-amazon-apigateway-integration": {
+          "type": "http_proxy",
+          "httpMethod": "POST",
+          "uri": "http://REEMPLAZAR_IP_EC2:8080",
+          "requestParameters": {
+            "overwrite:path": "$request.path"
+          },
+          "payloadFormatVersion": "1.0",
+          "connectionType": "INTERNET",
+          "timeoutInMillis": 30000
+        }
+      }
+    },
+    "/api/tickets/s3": {
+      "post": {
+        "summary": "Subir tickets pendientes a S3",
+        "security": [
+          {
+            "azure-ad-jwt": []
+          }
+        ],
+        "x-amazon-apigateway-integration": {
+          "type": "http_proxy",
+          "httpMethod": "POST",
+          "uri": "http://REEMPLAZAR_IP_EC2:8080",
+          "requestParameters": {
+            "overwrite:path": "$request.path"
+          },
+          "payloadFormatVersion": "1.0",
+          "connectionType": "INTERNET",
+          "timeoutInMillis": 30000
+        }
+      },
+      "get": {
+        "summary": "Listar tickets en S3",
+        "security": [
+          {
+            "azure-ad-jwt": []
+          }
+        ],
+        "x-amazon-apigateway-integration": {
+          "type": "http_proxy",
+          "httpMethod": "GET",
+          "uri": "http://REEMPLAZAR_IP_EC2:8080",
+          "requestParameters": {
+            "overwrite:path": "$request.path"
+          },
+          "payloadFormatVersion": "1.0",
+          "connectionType": "INTERNET",
+          "timeoutInMillis": 30000
+        }
+      }
+    },
+    "/api/tickets/{id}/s3": {
+      "post": {
+        "summary": "Subir un ticket a S3",
+        "security": [
+          {
+            "azure-ad-jwt": []
+          }
+        ],
+        "x-amazon-apigateway-integration": {
+          "type": "http_proxy",
+          "httpMethod": "POST",
+          "uri": "http://REEMPLAZAR_IP_EC2:8080",
+          "requestParameters": {
+            "overwrite:path": "$request.path"
+          },
+          "payloadFormatVersion": "1.0",
+          "connectionType": "INTERNET",
+          "timeoutInMillis": 30000
+        }
+      }
+    },
+    "/api/tickets/descargar": {
+      "get": {
+        "summary": "Descargar tickets por usuario o evento (ZIP)",
+        "security": [
+          {
+            "azure-ad-jwt": []
+          }
+        ],
+        "x-amazon-apigateway-integration": {
+          "type": "http_proxy",
+          "httpMethod": "GET",
+          "uri": "http://REEMPLAZAR_IP_EC2:8080",
+          "requestParameters": {
+            "overwrite:path": "$request.path"
+          },
+          "payloadFormatVersion": "1.0",
+          "connectionType": "INTERNET",
+          "timeoutInMillis": 30000
+        }
+      }
+    },
+    "/api/tickets/{id}/descargar": {
+      "get": {
+        "summary": "Descargar un ticket",
+        "security": [
+          {
+            "azure-ad-jwt": []
+          }
+        ],
+        "x-amazon-apigateway-integration": {
+          "type": "http_proxy",
+          "httpMethod": "GET",
+          "uri": "http://REEMPLAZAR_IP_EC2:8080",
+          "requestParameters": {
+            "overwrite:path": "$request.path"
+          },
+          "payloadFormatVersion": "1.0",
+          "connectionType": "INTERNET",
+          "timeoutInMillis": 30000
+        }
+      }
+    },
+    "/api/tickets/{id}": {
+      "put": {
+        "summary": "Modificar detalles del ticket",
+        "security": [
+          {
+            "azure-ad-jwt": []
+          }
+        ],
+        "x-amazon-apigateway-integration": {
+          "type": "http_proxy",
+          "httpMethod": "PUT",
+          "uri": "http://REEMPLAZAR_IP_EC2:8080",
+          "requestParameters": {
+            "overwrite:path": "$request.path"
+          },
+          "payloadFormatVersion": "1.0",
+          "connectionType": "INTERNET",
+          "timeoutInMillis": 30000
+        }
+      },
+      "delete": {
+        "summary": "Eliminar ticket específico",
+        "security": [
+          {
+            "azure-ad-jwt": []
+          }
+        ],
+        "x-amazon-apigateway-integration": {
+          "type": "http_proxy",
+          "httpMethod": "DELETE",
+          "uri": "http://REEMPLAZAR_IP_EC2:8080",
+          "requestParameters": {
+            "overwrite:path": "$request.path"
+          },
+          "payloadFormatVersion": "1.0",
+          "connectionType": "INTERNET",
+          "timeoutInMillis": 30000
+        }
+      },
+      "get": {
+        "summary": "Obtener ticket",
+        "security": [
+          {
+            "azure-ad-jwt": []
+          }
+        ],
+        "x-amazon-apigateway-integration": {
+          "type": "http_proxy",
+          "httpMethod": "GET",
+          "uri": "http://REEMPLAZAR_IP_EC2:8080",
+          "requestParameters": {
+            "overwrite:path": "$request.path"
+          },
+          "payloadFormatVersion": "1.0",
+          "connectionType": "INTERNET",
+          "timeoutInMillis": 30000
+        }
+      }
+    },
+    "/api/tickets/historial": {
+      "get": {
+        "summary": "Historial de tickets",
+        "security": [
+          {
+            "azure-ad-jwt": []
+          }
+        ],
+        "x-amazon-apigateway-integration": {
+          "type": "http_proxy",
+          "httpMethod": "GET",
+          "uri": "http://REEMPLAZAR_IP_EC2:8080",
+          "requestParameters": {
+            "overwrite:path": "$request.path"
+          },
+          "payloadFormatVersion": "1.0",
+          "connectionType": "INTERNET",
+          "timeoutInMillis": 30000
+        }
+      }
+    },
+    "/api/tickets/efs": {
+      "get": {
+        "summary": "Listar tickets en EFS",
+        "security": [
+          {
+            "azure-ad-jwt": []
+          }
+        ],
+        "x-amazon-apigateway-integration": {
+          "type": "http_proxy",
+          "httpMethod": "GET",
+          "uri": "http://REEMPLAZAR_IP_EC2:8080",
+          "requestParameters": {
+            "overwrite:path": "$request.path"
+          },
+          "payloadFormatVersion": "1.0",
+          "connectionType": "INTERNET",
+          "timeoutInMillis": 30000
+        }
+      },
+      "delete": {
+        "summary": "Limpiar temporales de EFS",
+        "security": [
+          {
+            "azure-ad-jwt": []
+          }
+        ],
+        "x-amazon-apigateway-integration": {
+          "type": "http_proxy",
+          "httpMethod": "DELETE",
+          "uri": "http://REEMPLAZAR_IP_EC2:8080",
+          "requestParameters": {
+            "overwrite:path": "$request.path"
+          },
+          "payloadFormatVersion": "1.0",
+          "connectionType": "INTERNET",
+          "timeoutInMillis": 30000
+        }
+      }
+    },
+    "/api/eventos/{id}/estadisticas": {
+      "get": {
+        "summary": "Estadísticas de ventas y reservas de un evento",
+        "security": [
+          {
+            "azure-ad-jwt": []
+          }
+        ],
+        "x-amazon-apigateway-integration": {
+          "type": "http_proxy",
+          "httpMethod": "GET",
+          "uri": "http://REEMPLAZAR_IP_EC2:8080",
+          "requestParameters": {
+            "overwrite:path": "$request.path"
+          },
+          "payloadFormatVersion": "1.0",
+          "connectionType": "INTERNET",
+          "timeoutInMillis": 30000
+        }
+      }
+    },
+    "/api/eventos/estadisticas": {
+      "get": {
+        "summary": "Estadísticas de todos los eventos",
+        "security": [
+          {
+            "azure-ad-jwt": []
+          }
+        ],
+        "x-amazon-apigateway-integration": {
+          "type": "http_proxy",
+          "httpMethod": "GET",
+          "uri": "http://REEMPLAZAR_IP_EC2:8080",
+          "requestParameters": {
+            "overwrite:path": "$request.path"
+          },
+          "payloadFormatVersion": "1.0",
+          "connectionType": "INTERNET",
+          "timeoutInMillis": 30000
+        }
+      }
+    },
+    "/api/eventos": {
+      "get": {
+        "summary": "Listar eventos",
+        "security": [
+          {
+            "azure-ad-jwt": []
+          }
+        ],
+        "x-amazon-apigateway-integration": {
+          "type": "http_proxy",
+          "httpMethod": "GET",
+          "uri": "http://REEMPLAZAR_IP_EC2:8080",
+          "requestParameters": {
+            "overwrite:path": "$request.path"
+          },
+          "payloadFormatVersion": "1.0",
+          "connectionType": "INTERNET",
+          "timeoutInMillis": 30000
+        }
+      },
+      "post": {
+        "summary": "Crear evento",
+        "security": [
+          {
+            "azure-ad-jwt": []
+          }
+        ],
+        "x-amazon-apigateway-integration": {
+          "type": "http_proxy",
+          "httpMethod": "POST",
+          "uri": "http://REEMPLAZAR_IP_EC2:8080",
+          "requestParameters": {
+            "overwrite:path": "$request.path"
+          },
+          "payloadFormatVersion": "1.0",
+          "connectionType": "INTERNET",
+          "timeoutInMillis": 30000
+        }
+      }
+    },
+    "/api/eventos/{id}": {
+      "get": {
+        "summary": "Obtener evento",
+        "security": [
+          {
+            "azure-ad-jwt": []
+          }
+        ],
+        "x-amazon-apigateway-integration": {
+          "type": "http_proxy",
+          "httpMethod": "GET",
+          "uri": "http://REEMPLAZAR_IP_EC2:8080",
+          "requestParameters": {
+            "overwrite:path": "$request.path"
+          },
+          "payloadFormatVersion": "1.0",
+          "connectionType": "INTERNET",
+          "timeoutInMillis": 30000
+        }
+      }
+    },
+    "/api/compras": {
+      "post": {
+        "summary": "Crear reserva",
+        "security": [
+          {
+            "azure-ad-jwt": []
+          }
+        ],
+        "x-amazon-apigateway-integration": {
+          "type": "http_proxy",
+          "httpMethod": "POST",
+          "uri": "http://REEMPLAZAR_IP_EC2:8080",
+          "requestParameters": {
+            "overwrite:path": "$request.path"
+          },
+          "payloadFormatVersion": "1.0",
+          "connectionType": "INTERNET",
+          "timeoutInMillis": 30000
+        }
+      },
+      "get": {
+        "summary": "Listar reservas",
+        "security": [
+          {
+            "azure-ad-jwt": []
+          }
+        ],
+        "x-amazon-apigateway-integration": {
+          "type": "http_proxy",
+          "httpMethod": "GET",
+          "uri": "http://REEMPLAZAR_IP_EC2:8080",
+          "requestParameters": {
+            "overwrite:path": "$request.path"
+          },
+          "payloadFormatVersion": "1.0",
+          "connectionType": "INTERNET",
+          "timeoutInMillis": 30000
+        }
+      }
+    },
+    "/api/compras/{numeroResumen}": {
+      "get": {
+        "summary": "Obtener reserva",
+        "security": [
+          {
+            "azure-ad-jwt": []
+          }
+        ],
+        "x-amazon-apigateway-integration": {
+          "type": "http_proxy",
+          "httpMethod": "GET",
+          "uri": "http://REEMPLAZAR_IP_EC2:8080",
+          "requestParameters": {
+            "overwrite:path": "$request.path"
+          },
+          "payloadFormatVersion": "1.0",
+          "connectionType": "INTERNET",
+          "timeoutInMillis": 30000
+        }
+      },
+      "put": {
+        "summary": "Corregir reserva",
+        "security": [
+          {
+            "azure-ad-jwt": []
+          }
+        ],
+        "x-amazon-apigateway-integration": {
+          "type": "http_proxy",
+          "httpMethod": "PUT",
+          "uri": "http://REEMPLAZAR_IP_EC2:8080",
+          "requestParameters": {
+            "overwrite:path": "$request.path"
+          },
+          "payloadFormatVersion": "1.0",
+          "connectionType": "INTERNET",
+          "timeoutInMillis": 30000
+        }
+      }
+    },
+    "/api/resumenes/{numeroResumen}/archivo": {
+      "get": {
+        "summary": "PDF del resumen de compra",
+        "security": [
+          {
+            "azure-ad-jwt": []
+          }
+        ],
+        "x-amazon-apigateway-integration": {
+          "type": "http_proxy",
+          "httpMethod": "GET",
+          "uri": "http://REEMPLAZAR_IP_EC2:8080",
+          "requestParameters": {
+            "overwrite:path": "$request.path"
+          },
+          "payloadFormatVersion": "1.0",
+          "connectionType": "INTERNET",
+          "timeoutInMillis": 30000
+        }
+      }
+    },
+    "/api/resumenes/{numeroResumen}/s3": {
+      "post": {
+        "summary": "Subir resumen a S3",
+        "security": [
+          {
+            "azure-ad-jwt": []
+          }
+        ],
+        "x-amazon-apigateway-integration": {
+          "type": "http_proxy",
+          "httpMethod": "POST",
+          "uri": "http://REEMPLAZAR_IP_EC2:8080",
+          "requestParameters": {
+            "overwrite:path": "$request.path"
+          },
+          "payloadFormatVersion": "1.0",
+          "connectionType": "INTERNET",
+          "timeoutInMillis": 30000
+        }
+      },
+      "put": {
+        "summary": "Modificar resumen en S3",
+        "security": [
+          {
+            "azure-ad-jwt": []
+          }
+        ],
+        "x-amazon-apigateway-integration": {
+          "type": "http_proxy",
+          "httpMethod": "PUT",
+          "uri": "http://REEMPLAZAR_IP_EC2:8080",
+          "requestParameters": {
+            "overwrite:path": "$request.path"
+          },
+          "payloadFormatVersion": "1.0",
+          "connectionType": "INTERNET",
+          "timeoutInMillis": 30000
+        }
+      },
+      "get": {
+        "summary": "Descargar resumen desde S3",
+        "security": [
+          {
+            "azure-ad-jwt": []
+          }
+        ],
+        "x-amazon-apigateway-integration": {
+          "type": "http_proxy",
+          "httpMethod": "GET",
+          "uri": "http://REEMPLAZAR_IP_EC2:8080",
+          "requestParameters": {
+            "overwrite:path": "$request.path"
+          },
+          "payloadFormatVersion": "1.0",
+          "connectionType": "INTERNET",
+          "timeoutInMillis": 30000
+        }
+      },
+      "delete": {
+        "summary": "Eliminar resumen de S3",
+        "security": [
+          {
+            "azure-ad-jwt": []
+          }
+        ],
+        "x-amazon-apigateway-integration": {
+          "type": "http_proxy",
+          "httpMethod": "DELETE",
+          "uri": "http://REEMPLAZAR_IP_EC2:8080",
+          "requestParameters": {
+            "overwrite:path": "$request.path"
+          },
+          "payloadFormatVersion": "1.0",
+          "connectionType": "INTERNET",
+          "timeoutInMillis": 30000
+        }
+      }
+    },
+    "/api/resumenes/s3": {
+      "get": {
+        "summary": "Listar resúmenes en S3",
+        "security": [
+          {
+            "azure-ad-jwt": []
+          }
+        ],
+        "x-amazon-apigateway-integration": {
+          "type": "http_proxy",
+          "httpMethod": "GET",
+          "uri": "http://REEMPLAZAR_IP_EC2:8080",
+          "requestParameters": {
+            "overwrite:path": "$request.path"
+          },
+          "payloadFormatVersion": "1.0",
+          "connectionType": "INTERNET",
+          "timeoutInMillis": 30000
+        }
+      }
+    },
+    "/actuator/health": {
+      "get": {
+        "summary": "Health check (público)",
+        "x-amazon-apigateway-integration": {
+          "type": "http_proxy",
+          "httpMethod": "GET",
+          "uri": "http://REEMPLAZAR_IP_EC2:8080",
+          "requestParameters": {
+            "overwrite:path": "$request.path"
+          },
+          "payloadFormatVersion": "1.0",
+          "connectionType": "INTERNET",
+          "timeoutInMillis": 30000
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "azure-ad-jwt": {
+        "type": "oauth2",
+        "flows": {},
+        "x-amazon-apigateway-authorizer": {
+          "type": "jwt",
+          "identitySource": "$request.header.Authorization",
+          "jwtConfiguration": {
+            "issuer": "https://login.microsoftonline.com/REEMPLAZAR_TENANT_ID/v2.0",
+            "audience": [
+              "REEMPLAZAR_CLIENT_ID",
+              "api://REEMPLAZAR_CLIENT_ID"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

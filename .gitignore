@@ -8,3 +8,7 @@ Wallet_*/
 *.env
 .env
 efs-local/
+data-local/
+# Archivos locales de la app Postman (pueden contener secrets)
+postman/.postman/
+postman/postman/

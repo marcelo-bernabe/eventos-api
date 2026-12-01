@@ -1,0 +1,495 @@
+{
+  "info": {
+    "name": "CDY2204 - Semana 6 - API Gateway + Azure AD",
+    "description": "Todas las peticiones pasan por AWS API Gateway y llevan el token JWT de Azure AD (Authorization: Bearer). Ejecutar en orden empezando por la 0.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{accessToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "item": [
+    {
+      "name": "0. Obtener token JWT de Azure AD",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/x-www-form-urlencoded"
+          }
+        ],
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "grant_type",
+              "value": "client_credentials"
+            },
+            {
+              "key": "client_id",
+              "value": "{{clientId}}"
+            },
+            {
+              "key": "client_secret",
+              "value": "{{clientSecret}}"
+            },
+            {
+              "key": "scope",
+              "value": "{{scope}}"
+            }
+          ]
+        },
+        "url": {
+          "raw": "https://login.microsoftonline.com/{{tenantId}}/oauth2/v2.0/token",
+          "protocol": "https",
+          "host": [
+            "login",
+            "microsoftonline",
+            "com"
+          ],
+          "path": [
+            "{{tenantId}}",
+            "oauth2",
+            "v2.0",
+            "token"
+          ]
+        },
+        "description": "Flujo client credentials contra Azure AD (Microsoft Entra ID). Guarda el access_token en la variable accessToken, que usan todas las peticiones de la colección."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const r = pm.response.json();",
+              "pm.test('Token emitido por Azure AD', () => pm.expect(r.access_token).to.be.a('string'));",
+              "pm.collectionVariables.set('accessToken', r.access_token);",
+              "const payload = JSON.parse(atob(r.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));",
+              "console.log('Claims del token:', payload);",
+              "pm.test('Audiencia = app eventos-api', () => pm.expect([pm.collectionVariables.get('clientId'), 'api://' + pm.collectionVariables.get('clientId')]).to.include(payload.aud));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "1. Sin token -> 401 (API Gateway rechaza)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{gatewayUrl}}/api/eventos/1/estadisticas",
+          "host": [
+            "{{gatewayUrl}}"
+          ],
+          "path": [
+            "api",
+            "eventos",
+            "1",
+            "estadisticas"
+          ]
+        },
+        "description": "Sin header Authorization el autorizador JWT del API Gateway responde 401 sin llegar al backend.",
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('401 Unauthorized', () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. (Previo) Crear reserva",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{gatewayUrl}}/api/compras",
+          "host": [
+            "{{gatewayUrl}}"
+          ],
+          "path": [
+            "api",
+            "compras"
+          ]
+        },
+        "description": "",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"eventoId\": 1,\n  \"nombreCliente\": \"Juan Pérez\",\n  \"emailCliente\": \"juan.perez@mail.com\",\n  \"cantidad\": 2\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set('numeroResumen', pm.response.json().numeroResumen);",
+              "pm.test('201 Created', () => pm.response.to.have.status(201));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Generar tickets",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{gatewayUrl}}/api/tickets?subirS3=false",
+          "host": [
+            "{{gatewayUrl}}"
+          ],
+          "path": [
+            "api",
+            "tickets"
+          ],
+          "query": [
+            {
+              "key": "subirS3",
+              "value": "false"
+            }
+          ]
+        },
+        "description": "Genera un PDF por entrada en EFS. Sin subirS3=false se suben automáticamente a S3.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"numeroResumen\": {{numeroResumen}},\n  \"zona\": \"VIP\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const r = pm.response.json();",
+              "pm.collectionVariables.set('ticketId', r[0].id);",
+              "pm.collectionVariables.set('ticketId2', r[r.length - 1].id);",
+              "pm.test('201 Created', () => pm.response.to.have.status(201));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Subir tickets a S3",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{gatewayUrl}}/api/tickets/s3?eventoId=1&usuario=juan.perez@mail.com",
+          "host": [
+            "{{gatewayUrl}}"
+          ],
+          "path": [
+            "api",
+            "tickets",
+            "s3"
+          ],
+          "query": [
+            {
+              "key": "eventoId",
+              "value": "1"
+            },
+            {
+              "key": "usuario",
+              "value": "juan.perez@mail.com"
+            }
+          ]
+        },
+        "description": ""
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('estado SUBIDO_S3', () => pm.response.json().forEach(t => pm.expect(t.estado).to.eql('SUBIDO_S3')));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Modificar detalles del ticket",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{gatewayUrl}}/api/tickets/{{ticketId}}",
+          "host": [
+            "{{gatewayUrl}}"
+          ],
+          "path": [
+            "api",
+            "tickets",
+            "{{ticketId}}"
+          ]
+        },
+        "description": "",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nombreTitular\": \"María Soto\",\n  \"zona\": \"Platea\",\n  \"asiento\": \"F-12\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "6a. Descargar tickets por evento (Send and Download)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{gatewayUrl}}/api/tickets/descargar?eventoId=1",
+          "host": [
+            "{{gatewayUrl}}"
+          ],
+          "path": [
+            "api",
+            "tickets",
+            "descargar"
+          ],
+          "query": [
+            {
+              "key": "eventoId",
+              "value": "1"
+            }
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "6b. Descargar tickets por usuario (Send and Download)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{gatewayUrl}}/api/tickets/descargar?usuario=juan.perez@mail.com",
+          "host": [
+            "{{gatewayUrl}}"
+          ],
+          "path": [
+            "api",
+            "tickets",
+            "descargar"
+          ],
+          "query": [
+            {
+              "key": "usuario",
+              "value": "juan.perez@mail.com"
+            }
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "7. Eliminar ticket específico",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{gatewayUrl}}/api/tickets/{{ticketId2}}",
+          "host": [
+            "{{gatewayUrl}}"
+          ],
+          "path": [
+            "api",
+            "tickets",
+            "{{ticketId2}}"
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "8. Estadísticas de ventas y reservas por evento",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{gatewayUrl}}/api/eventos/1/estadisticas",
+          "host": [
+            "{{gatewayUrl}}"
+          ],
+          "path": [
+            "api",
+            "eventos",
+            "1",
+            "estadisticas"
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "9. Backend directo en EC2 sin token -> 401 (Spring Security)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{ec2Url}}/api/eventos/1/estadisticas",
+          "host": [
+            "{{ec2Url}}"
+          ],
+          "path": [
+            "api",
+            "eventos",
+            "1",
+            "estadisticas"
+          ]
+        },
+        "description": "Aunque se salte el API Gateway, el backend Spring Boot también exige el JWT de Azure AD.",
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('401 Unauthorized', () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "10. Token falso -> 401",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJmYWxzbyJ9.firma-falsa"
+          }
+        ],
+        "url": {
+          "raw": "{{gatewayUrl}}/api/eventos/1/estadisticas",
+          "host": [
+            "{{gatewayUrl}}"
+          ],
+          "path": [
+            "api",
+            "eventos",
+            "1",
+            "estadisticas"
+          ]
+        },
+        "description": "",
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('401 Unauthorized', () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "gatewayUrl",
+      "value": "https://REEMPLAZAR.execute-api.us-east-1.amazonaws.com"
+    },
+    {
+      "key": "ec2Url",
+      "value": "http://18.205.240.240:8080"
+    },
+    {
+      "key": "tenantId",
+      "value": "REEMPLAZAR_TENANT_ID"
+    },
+    {
+      "key": "clientId",
+      "value": "REEMPLAZAR_CLIENT_ID"
+    },
+    {
+      "key": "clientSecret",
+      "value": ""
+    },
+    {
+      "key": "scope",
+      "value": "api://{{clientId}}/.default",
+      "description": "Application ID URI de la app + /.default"
+    },
+    {
+      "key": "accessToken",
+      "value": ""
+    },
+    {
+      "key": "numeroResumen",
+      "value": "1"
+    },
+    {
+      "key": "ticketId",
+      "value": "1"
+    },
+    {
+      "key": "ticketId2",
+      "value": "2"
+    }
+  ]
+}

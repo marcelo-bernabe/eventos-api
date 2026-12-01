@@ -1,0 +1,285 @@
+{
+  "info": {
+    "name": "CDY2204 - Semana 3 - Endpoints del caso",
+    "description": "Sistema de Gestión de Reservas de Eventos con Tickets. Ejecutar en orden.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "0. (Previo) Crear reserva",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/compras",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "compras"
+          ]
+        },
+        "description": "Requisito previo: reserva de 2 entradas para el evento 1.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"eventoId\": 1,\n  \"nombreCliente\": \"Juan Pérez\",\n  \"emailCliente\": \"juan.perez@mail.com\",\n  \"cantidad\": 2\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set('numeroResumen', pm.response.json().numeroResumen);",
+              "pm.test('201 Created', () => pm.response.to.have.status(201));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "1. Generar tickets",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/tickets?subirS3=false",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "tickets"
+          ],
+          "query": [
+            {
+              "key": "subirS3",
+              "value": "false"
+            }
+          ]
+        },
+        "description": "Genera un ticket PDF por entrada y lo guarda en EFS: evento1/juan.perez_mail.com/ticketNNN.pdf. Sin el parámetro subirS3=false, además se suben automáticamente a S3.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"numeroResumen\": {{numeroResumen}},\n  \"zona\": \"VIP\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const r = pm.response.json();",
+              "pm.collectionVariables.set('ticketId', r[0].id);",
+              "pm.collectionVariables.set('ticketId2', r[r.length - 1].id);",
+              "pm.test('201 Created', () => pm.response.to.have.status(201));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Subir tickets a S3",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/tickets/s3?eventoId=1&usuario=juan.perez@mail.com",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "tickets",
+            "s3"
+          ],
+          "query": [
+            {
+              "key": "eventoId",
+              "value": "1"
+            },
+            {
+              "key": "usuario",
+              "value": "juan.perez@mail.com"
+            }
+          ]
+        },
+        "description": "Sube a S3 los tickets del evento y usuario que están en EFS, con la estructura evento{id}/{usuario}/ticketNNN.pdf."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('estado SUBIDO_S3', () => pm.response.json().forEach(t => pm.expect(t.estado).to.eql('SUBIDO_S3')));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Modificar detalles del ticket",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/tickets/{{ticketId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "tickets",
+            "{{ticketId}}"
+          ]
+        },
+        "description": "Cambia titular, zona y asiento: regenera el PDF en EFS y reemplaza el archivo en S3 (versionArchivo + 1).",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nombreTitular\": \"María Soto\",\n  \"zona\": \"Platea\",\n  \"asiento\": \"F-12\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "4a. Descargar tickets por evento (Send and Download)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/tickets/descargar?eventoId=1",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "tickets",
+            "descargar"
+          ],
+          "query": [
+            {
+              "key": "eventoId",
+              "value": "1"
+            }
+          ]
+        },
+        "description": "ZIP con los tickets del evento desde S3."
+      }
+    },
+    {
+      "name": "4b. Descargar tickets por usuario (Send and Download)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/tickets/descargar?usuario=juan.perez@mail.com",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "tickets",
+            "descargar"
+          ],
+          "query": [
+            {
+              "key": "usuario",
+              "value": "juan.perez@mail.com"
+            }
+          ]
+        },
+        "description": "ZIP con los tickets del usuario desde S3."
+      }
+    },
+    {
+      "name": "5. Eliminar ticket específico",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/tickets/{{ticketId2}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "tickets",
+            "{{ticketId2}}"
+          ]
+        },
+        "description": "Elimina el ticket de S3 y EFS."
+      }
+    },
+    {
+      "name": "6. Estadísticas de ventas y reservas por evento",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/eventos/1/estadisticas",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "eventos",
+            "1",
+            "estadisticas"
+          ]
+        },
+        "description": "Reservas, entradas vendidas, monto vendido y estado de los tickets del evento."
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://18.205.240.240:8080"
+    },
+    {
+      "key": "numeroResumen",
+      "value": "1"
+    },
+    {
+      "key": "ticketId",
+      "value": "1"
+    },
+    {
+      "key": "ticketId2",
+      "value": "2"
+    }
+  ]
+}
