@@ -4,6 +4,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -27,6 +28,7 @@ import java.util.Set;
 /**
  * Semana 6: todos los endpoints exigen un token JWT válido emitido por Azure AD (Microsoft Entra ID).
  * Se valida la firma (claves públicas del tenant), la expiración, el emisor (tenant) y la audiencia (la app registrada).
+ * Además, cada endpoint exige uno de los 2 App Roles (ver filterChain).
  * Solo /actuator/health queda público, porque lo usa el pipeline para verificar el despliegue.
  */
 @Configuration
@@ -35,20 +37,23 @@ public class SecurityConfig {
 
     private static final String LOGIN = "https://login.microsoftonline.com/";
 
+    /**
+     * Semana 8: autorización con 2 App Roles de Azure AD (claim "roles" del token):
+     *  - rol de descarga: solo los endpoints para descargar tickets.
+     *  - rol de administración: todo el resto de los endpoints.
+     */
     @Bean
-    SecurityFilterChain filterChain(HttpSecurity http, @Value("${azure.rol-requerido:}") String rolRequerido) throws Exception {
+    SecurityFilterChain filterChain(HttpSecurity http,
+                                    @Value("${azure.rol-descarga}") String rolDescarga,
+                                    @Value("${azure.rol-admin}") String rolAdmin) throws Exception {
         BearerTokenAuthenticationEntryPoint bearer = new BearerTokenAuthenticationEntryPoint();
         http.csrf(c -> c.disable())
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .authorizeHttpRequests(a -> {
-                    a.requestMatchers("/actuator/health", "/actuator/health/**").permitAll();
-                    if (rolRequerido.isBlank()) {
-                        a.anyRequest().authenticated();
-                    } else {
-                        // Autorización opcional: además del token, exige un App Role de Azure AD (claim "roles")
-                        a.anyRequest().hasAuthority("ROLE_" + rolRequerido);
-                    }
-                })
+                .authorizeHttpRequests(a -> a
+                        .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/tickets/descargar", "/api/tickets/*/descargar")
+                            .hasAuthority("ROLE_" + rolDescarga)
+                        .anyRequest().hasAuthority("ROLE_" + rolAdmin))
                 .oauth2ResourceServer(o -> o
                         .jwt(j -> j.jwtAuthenticationConverter(jwtAuthenticationConverter()))
                         .authenticationEntryPoint((req, res, ex) -> {
@@ -56,7 +61,9 @@ public class SecurityConfig {
                             json(res, HttpServletResponse.SC_UNAUTHORIZED, "Token JWT ausente o inválido: " + ex.getMessage());
                         })
                         .accessDeniedHandler((req, res, ex) ->
-                                json(res, HttpServletResponse.SC_FORBIDDEN, "El token no tiene el rol requerido: " + rolRequerido)));
+                                json(res, HttpServletResponse.SC_FORBIDDEN, "El token no tiene el rol requerido para "
+                                        + req.getMethod() + " " + req.getRequestURI()
+                                        + " (descarga de tickets: " + rolDescarga + "; resto de endpoints: " + rolAdmin + ")")));
         return http.build();
     }
 

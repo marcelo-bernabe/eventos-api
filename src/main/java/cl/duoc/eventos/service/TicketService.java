@@ -49,16 +49,18 @@ public class TicketService {
     private final TicketPdfService pdfService;
     private final EfsStorageService efs;
     private final S3StorageService s3;
+    private final TicketColaProducer cola;
     private final boolean subidaAutomatica;
 
     public TicketService(TicketRepository repo, CompraService compraService, TicketPdfService pdfService,
-                         EfsStorageService efs, S3StorageService s3,
+                         EfsStorageService efs, S3StorageService s3, TicketColaProducer cola,
                          @Value("${app.tickets.subida-automatica:true}") boolean subidaAutomatica) {
         this.repo = repo;
         this.compraService = compraService;
         this.pdfService = pdfService;
         this.efs = efs;
         this.s3 = s3;
+        this.cola = cola;
         this.subidaAutomatica = subidaAutomatica;
     }
 
@@ -128,6 +130,7 @@ public class TicketService {
                 }
             }
         }
+        tickets.forEach(t -> cola.publicar(t, "GENERADO"));
         return tickets;
     }
 
@@ -141,6 +144,7 @@ public class TicketService {
                     + "). Para cambiarlo usa PUT /api/tickets/" + id);
         }
         subirArchivo(t);
+        cola.publicar(t, "SUBIDO_S3");
         return s3.infoKey(t.getKeyS3(), "Ticket subido correctamente a S3");
     }
 
@@ -148,7 +152,10 @@ public class TicketService {
     @Transactional
     public List<Ticket> subirPendientes(Long eventoId, String usuario) {
         List<Ticket> pendientes = historial(eventoId, usuario, EstadoTicket.GENERADO, null, null, null);
-        pendientes.forEach(this::subirArchivo);
+        pendientes.forEach(t -> {
+            subirArchivo(t);
+            cola.publicar(t, "SUBIDO_S3");
+        });
         return pendientes;
     }
 
@@ -190,6 +197,7 @@ public class TicketService {
             s3.putPdf(ruta, contenido); // reemplaza el objeto existente en S3
             t.setFechaSubidaS3(LocalDateTime.now());
         }
+        cola.publicar(t, "MODIFICADO");
         return t;
     }
 
@@ -237,6 +245,7 @@ public class TicketService {
         efs.eliminar(ruta);
         t.setEstado(EstadoTicket.ELIMINADO);
         t.setFechaEliminacion(LocalDateTime.now());
+        cola.publicar(t, "ELIMINADO");
         return t;
     }
 

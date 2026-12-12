@@ -71,12 +71,32 @@ jobs:
             sudo mkdir -p /mnt/efs/tickets
             mkdir -p $HOME/data $HOME/wallet
 
+            # Semana 8: credenciales de RabbitMQ (se generan la primera vez si no existen)
+            if ! grep -q '^RABBITMQ_DEFAULT_USER=' $HOME/eventos.env; then
+              echo "RABBITMQ_DEFAULT_USER=eventos" >> $HOME/eventos.env
+              echo "RABBITMQ_DEFAULT_PASS=$(head -c 12 /dev/urandom | od -An -tx1 | tr -d ' \n')" >> $HOME/eventos.env
+            fi
+
+            # Red Docker compartida y RabbitMQ en su propio contenedor (se mantiene entre despliegues)
+            sudo docker network inspect eventos-net > /dev/null 2>&1 || sudo docker network create eventos-net
+            if [ -z "$(sudo docker ps -q -f name=^rabbitmq$)" ]; then
+              sudo docker rm -f rabbitmq 2>/dev/null || true
+              sudo docker run -d --name rabbitmq --hostname rabbitmq --restart unless-stopped \
+                --network eventos-net \
+                --env-file $HOME/eventos.env \
+                -p 15672:15672 \
+                -v rabbitmq-data:/var/lib/rabbitmq \
+                rabbitmq:3.13-management
+            fi
+
             sudo docker pull $IMAGE
             sudo docker stop eventos-api || true
             sudo docker rm eventos-api || true
             sudo docker run -d --name eventos-api --restart unless-stopped \
+              --network eventos-net \
               -p 8080:8080 \
               --env-file $HOME/eventos.env \
+              -e RABBITMQ_HOST=rabbitmq \
               -v $HOME/wallet:/app/wallet:ro \
               -v /mnt/efs/tickets:/app/efs \
               -v $HOME/data:/app/data \
@@ -84,7 +104,7 @@ jobs:
             sudo docker image prune -f
 
             # Verifica que la aplicación levantó correctamente
-            for i in $(seq 1 30); do
+            for i in $(seq 1 40); do
               if curl -fs http://localhost:8080/actuator/health > /dev/null; then
                 echo "Aplicación desplegada: $IMAGE"
                 curl -s http://localhost:8080/actuator/health; echo

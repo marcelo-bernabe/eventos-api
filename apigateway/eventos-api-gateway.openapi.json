@@ -3,7 +3,7 @@
   "info": {
     "title": "eventos-api-gateway",
     "version": "1.0",
-    "description": "Sistema de Gestión de Reservas de Eventos con Tickets - securitizado con Azure AD"
+    "description": "Sistema de Gestión de Reservas de Eventos con Tickets - securitizado con Azure AD (roles Tickets.Admin y Tickets.Descarga) y colas RabbitMQ"
   },
   "paths": {
     "/api/tickets": {
@@ -17,7 +17,7 @@
         "x-amazon-apigateway-integration": {
           "type": "http_proxy",
           "httpMethod": "POST",
-          "uri": "http://REEMPLAZAR_IP_EC2:8080",
+          "uri": "http://184.197.92.150:8080",
           "requestParameters": {
             "overwrite:path": "$request.path"
           },
@@ -38,7 +38,7 @@
         "x-amazon-apigateway-integration": {
           "type": "http_proxy",
           "httpMethod": "POST",
-          "uri": "http://REEMPLAZAR_IP_EC2:8080",
+          "uri": "http://184.197.92.150:8080",
           "requestParameters": {
             "overwrite:path": "$request.path"
           },
@@ -57,7 +57,7 @@
         "x-amazon-apigateway-integration": {
           "type": "http_proxy",
           "httpMethod": "GET",
-          "uri": "http://REEMPLAZAR_IP_EC2:8080",
+          "uri": "http://184.197.92.150:8080",
           "requestParameters": {
             "overwrite:path": "$request.path"
           },
@@ -78,7 +78,7 @@
         "x-amazon-apigateway-integration": {
           "type": "http_proxy",
           "httpMethod": "POST",
-          "uri": "http://REEMPLAZAR_IP_EC2:8080",
+          "uri": "http://184.197.92.150:8080",
           "requestParameters": {
             "overwrite:path": "$request.path"
           },
@@ -99,7 +99,7 @@
         "x-amazon-apigateway-integration": {
           "type": "http_proxy",
           "httpMethod": "GET",
-          "uri": "http://REEMPLAZAR_IP_EC2:8080",
+          "uri": "http://184.197.92.150:8080",
           "requestParameters": {
             "overwrite:path": "$request.path"
           },
@@ -120,7 +120,7 @@
         "x-amazon-apigateway-integration": {
           "type": "http_proxy",
           "httpMethod": "GET",
-          "uri": "http://REEMPLAZAR_IP_EC2:8080",
+          "uri": "http://184.197.92.150:8080",
           "requestParameters": {
             "overwrite:path": "$request.path"
           },
@@ -141,7 +141,7 @@
         "x-amazon-apigateway-integration": {
           "type": "http_proxy",
           "httpMethod": "PUT",
-          "uri": "http://REEMPLAZAR_IP_EC2:8080",
+          "uri": "http://184.197.92.150:8080",
           "requestParameters": {
             "overwrite:path": "$request.path"
           },
@@ -160,7 +160,7 @@
         "x-amazon-apigateway-integration": {
           "type": "http_proxy",
           "httpMethod": "DELETE",
-          "uri": "http://REEMPLAZAR_IP_EC2:8080",
+          "uri": "http://184.197.92.150:8080",
           "requestParameters": {
             "overwrite:path": "$request.path"
           },
@@ -179,7 +179,7 @@
         "x-amazon-apigateway-integration": {
           "type": "http_proxy",
           "httpMethod": "GET",
-          "uri": "http://REEMPLAZAR_IP_EC2:8080",
+          "uri": "http://184.197.92.150:8080",
           "requestParameters": {
             "overwrite:path": "$request.path"
           },
@@ -200,7 +200,7 @@
         "x-amazon-apigateway-integration": {
           "type": "http_proxy",
           "httpMethod": "GET",
-          "uri": "http://REEMPLAZAR_IP_EC2:8080",
+          "uri": "http://184.197.92.150:8080",
           "requestParameters": {
             "overwrite:path": "$request.path"
           },
@@ -221,7 +221,7 @@
         "x-amazon-apigateway-integration": {
           "type": "http_proxy",
           "httpMethod": "GET",
-          "uri": "http://REEMPLAZAR_IP_EC2:8080",
+          "uri": "http://184.197.92.150:8080",
           "requestParameters": {
             "overwrite:path": "$request.path"
           },
@@ -240,7 +240,7 @@
         "x-amazon-apigateway-integration": {
           "type": "http_proxy",
           "httpMethod": "DELETE",
-          "uri": "http://REEMPLAZAR_IP_EC2:8080",
+          "uri": "http://184.197.92.150:8080",
           "requestParameters": {
             "overwrite:path": "$request.path"
           },
@@ -261,7 +261,7 @@
         "x-amazon-apigateway-integration": {
           "type": "http_proxy",
           "httpMethod": "GET",
-          "uri": "http://REEMPLAZAR_IP_EC2:8080",
+          "uri": "http://184.197.92.150:8080",
           "requestParameters": {
             "overwrite:path": "$request.path"
           },
@@ -282,7 +282,7 @@
         "x-amazon-apigateway-integration": {
           "type": "http_proxy",
           "httpMethod": "GET",
-          "uri": "http://REEMPLAZAR_IP_EC2:8080",
+          "uri": "http://184.197.92.150:8080",
           "requestParameters": {
             "overwrite:path": "$request.path"
           },
@@ -303,7 +303,7 @@
         "x-amazon-apigateway-integration": {
           "type": "http_proxy",
           "httpMethod": "GET",
-          "uri": "http://REEMPLAZAR_IP_EC2:8080",
+          "uri": "http://184.197.92.150:8080",
           "requestParameters": {
             "overwrite:path": "$request.path"
           },
@@ -322,7 +322,7 @@
         "x-amazon-apigateway-integration": {
           "type": "http_proxy",
           "httpMethod": "POST",
-          "uri": "http://REEMPLAZAR_IP_EC2:8080",
+          "uri": "http://184.197.92.150:8080",
           "requestParameters": {
             "overwrite:path": "$request.path"
           },
@@ -343,7 +343,7 @@
         "x-amazon-apigateway-integration": {
           "type": "http_proxy",
           "httpMethod": "GET",
-          "uri": "http://REEMPLAZAR_IP_EC2:8080",
+          "uri": "http://184.197.92.150:8080",
           "requestParameters": {
             "overwrite:path": "$request.path"
           },
@@ -364,7 +364,7 @@
         "x-amazon-apigateway-integration": {
           "type": "http_proxy",
           "httpMethod": "POST",
-          "uri": "http://REEMPLAZAR_IP_EC2:8080",
+          "uri": "http://184.197.92.150:8080",
           "requestParameters": {
             "overwrite:path": "$request.path"
           },
@@ -383,7 +383,7 @@
         "x-amazon-apigateway-integration": {
           "type": "http_proxy",
           "httpMethod": "GET",
-          "uri": "http://REEMPLAZAR_IP_EC2:8080",
+          "uri": "http://184.197.92.150:8080",
           "requestParameters": {
             "overwrite:path": "$request.path"
           },
@@ -404,7 +404,7 @@
         "x-amazon-apigateway-integration": {
           "type": "http_proxy",
           "httpMethod": "GET",
-          "uri": "http://REEMPLAZAR_IP_EC2:8080",
+          "uri": "http://184.197.92.150:8080",
           "requestParameters": {
             "overwrite:path": "$request.path"
           },
@@ -423,7 +423,7 @@
         "x-amazon-apigateway-integration": {
           "type": "http_proxy",
           "httpMethod": "PUT",
-          "uri": "http://REEMPLAZAR_IP_EC2:8080",
+          "uri": "http://184.197.92.150:8080",
           "requestParameters": {
             "overwrite:path": "$request.path"
           },
@@ -444,7 +444,7 @@
         "x-amazon-apigateway-integration": {
           "type": "http_proxy",
           "httpMethod": "GET",
-          "uri": "http://REEMPLAZAR_IP_EC2:8080",
+          "uri": "http://184.197.92.150:8080",
           "requestParameters": {
             "overwrite:path": "$request.path"
           },
@@ -465,7 +465,7 @@
         "x-amazon-apigateway-integration": {
           "type": "http_proxy",
           "httpMethod": "POST",
-          "uri": "http://REEMPLAZAR_IP_EC2:8080",
+          "uri": "http://184.197.92.150:8080",
           "requestParameters": {
             "overwrite:path": "$request.path"
           },
@@ -484,7 +484,7 @@
         "x-amazon-apigateway-integration": {
           "type": "http_proxy",
           "httpMethod": "PUT",
-          "uri": "http://REEMPLAZAR_IP_EC2:8080",
+          "uri": "http://184.197.92.150:8080",
           "requestParameters": {
             "overwrite:path": "$request.path"
           },
@@ -503,7 +503,7 @@
         "x-amazon-apigateway-integration": {
           "type": "http_proxy",
           "httpMethod": "GET",
-          "uri": "http://REEMPLAZAR_IP_EC2:8080",
+          "uri": "http://184.197.92.150:8080",
           "requestParameters": {
             "overwrite:path": "$request.path"
           },
@@ -522,7 +522,7 @@
         "x-amazon-apigateway-integration": {
           "type": "http_proxy",
           "httpMethod": "DELETE",
-          "uri": "http://REEMPLAZAR_IP_EC2:8080",
+          "uri": "http://184.197.92.150:8080",
           "requestParameters": {
             "overwrite:path": "$request.path"
           },
@@ -543,7 +543,7 @@
         "x-amazon-apigateway-integration": {
           "type": "http_proxy",
           "httpMethod": "GET",
-          "uri": "http://REEMPLAZAR_IP_EC2:8080",
+          "uri": "http://184.197.92.150:8080",
           "requestParameters": {
             "overwrite:path": "$request.path"
           },
@@ -559,7 +559,112 @@
         "x-amazon-apigateway-integration": {
           "type": "http_proxy",
           "httpMethod": "GET",
-          "uri": "http://REEMPLAZAR_IP_EC2:8080",
+          "uri": "http://184.197.92.150:8080",
+          "requestParameters": {
+            "overwrite:path": "$request.path"
+          },
+          "payloadFormatVersion": "1.0",
+          "connectionType": "INTERNET",
+          "timeoutInMillis": 30000
+        }
+      }
+    },
+    "/api/cola/estado": {
+      "get": {
+        "summary": "Estado de la cola 1 y la cola 2",
+        "security": [
+          {
+            "azure-ad-jwt": []
+          }
+        ],
+        "x-amazon-apigateway-integration": {
+          "type": "http_proxy",
+          "httpMethod": "GET",
+          "uri": "http://184.197.92.150:8080",
+          "requestParameters": {
+            "overwrite:path": "$request.path"
+          },
+          "payloadFormatVersion": "1.0",
+          "connectionType": "INTERNET",
+          "timeoutInMillis": 30000
+        }
+      }
+    },
+    "/api/cola/procesar": {
+      "post": {
+        "summary": "Consumir la cola 1 y guardar en la base de datos",
+        "security": [
+          {
+            "azure-ad-jwt": []
+          }
+        ],
+        "x-amazon-apigateway-integration": {
+          "type": "http_proxy",
+          "httpMethod": "POST",
+          "uri": "http://184.197.92.150:8080",
+          "requestParameters": {
+            "overwrite:path": "$request.path"
+          },
+          "payloadFormatVersion": "1.0",
+          "connectionType": "INTERNET",
+          "timeoutInMillis": 30000
+        }
+      }
+    },
+    "/api/cola/registros": {
+      "get": {
+        "summary": "Registros guardados desde la cola 1",
+        "security": [
+          {
+            "azure-ad-jwt": []
+          }
+        ],
+        "x-amazon-apigateway-integration": {
+          "type": "http_proxy",
+          "httpMethod": "GET",
+          "uri": "http://184.197.92.150:8080",
+          "requestParameters": {
+            "overwrite:path": "$request.path"
+          },
+          "payloadFormatVersion": "1.0",
+          "connectionType": "INTERNET",
+          "timeoutInMillis": 30000
+        }
+      }
+    },
+    "/api/cola/errores": {
+      "get": {
+        "summary": "Mensajes con error de la cola 2",
+        "security": [
+          {
+            "azure-ad-jwt": []
+          }
+        ],
+        "x-amazon-apigateway-integration": {
+          "type": "http_proxy",
+          "httpMethod": "GET",
+          "uri": "http://184.197.92.150:8080",
+          "requestParameters": {
+            "overwrite:path": "$request.path"
+          },
+          "payloadFormatVersion": "1.0",
+          "connectionType": "INTERNET",
+          "timeoutInMillis": 30000
+        }
+      }
+    },
+    "/api/cola/mensajes": {
+      "post": {
+        "summary": "Publicar un mensaje manual en la cola 1",
+        "security": [
+          {
+            "azure-ad-jwt": []
+          }
+        ],
+        "x-amazon-apigateway-integration": {
+          "type": "http_proxy",
+          "httpMethod": "POST",
+          "uri": "http://184.197.92.150:8080",
           "requestParameters": {
             "overwrite:path": "$request.path"
           },
@@ -579,10 +684,10 @@
           "type": "jwt",
           "identitySource": "$request.header.Authorization",
           "jwtConfiguration": {
-            "issuer": "https://login.microsoftonline.com/REEMPLAZAR_TENANT_ID/v2.0",
+            "issuer": "https://login.microsoftonline.com/a13010ef-3a61-432b-a8ba-65e378652fe5/v2.0",
             "audience": [
-              "REEMPLAZAR_CLIENT_ID",
-              "api://REEMPLAZAR_CLIENT_ID"
+              "6ea89000-cf7f-4e54-9cf2-47fbd1d89f1c",
+              "api://6ea89000-cf7f-4e54-9cf2-47fbd1d89f1c"
             ]
           }
         }

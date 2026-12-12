@@ -12,3 +12,5 @@ data-local/
 # Archivos locales de la app Postman (pueden contener secrets)
 postman/.postman/
 postman/postman/
+# Colecciones convertidas por la app Postman (formato v3 local); en el repo se usan los .json
+postman/*/

@@ -18,6 +18,9 @@ import org.springframework.web.context.WebApplicationContext;
 import software.amazon.awssdk.core.ResponseBytes;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
+import org.springframework.amqp.core.Message;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import software.amazon.awssdk.services.s3.model.*;
 
 import java.io.ByteArrayInputStream;
@@ -36,6 +39,9 @@ import java.util.zip.ZipInputStream;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -44,7 +50,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /**
  * Flujo completo de tickets: EFS real (carpeta temporal) + bucket S3 simulado en memoria.
  */
-@SpringBootTest(properties = {"azure.tenant-id=tenant-test", "azure.client-id=client-test"})
+@SpringBootTest(properties = {"azure.tenant-id=tenant-test", "azure.client-id=client-test",
+        "management.health.rabbit.enabled=false"})
 @ActiveProfiles("local")
 class TicketFlowTest {
 
@@ -66,6 +73,7 @@ class TicketFlowTest {
     @Autowired WebApplicationContext ctx;
     @Autowired ObjectMapper json;
     @MockBean S3Client s3;
+    @MockBean RabbitTemplate rabbit;
 
     private MockMvc mvc;
     private final Map<String, byte[]> bucket = new ConcurrentHashMap<>();
@@ -74,7 +82,9 @@ class TicketFlowTest {
     void s3EnMemoria() {
         // Todas las peticiones del flujo van con un JWT válido (la seguridad se prueba en SecurityTest)
         mvc = MockMvcBuilders.webAppContextSetup(ctx).apply(springSecurity())
-                .defaultRequest(get("/").with(jwt())).build();
+                .defaultRequest(get("/").with(jwt().authorities(
+                        new SimpleGrantedAuthority("ROLE_Tickets.Admin"),
+                        new SimpleGrantedAuthority("ROLE_Tickets.Descarga")))).build();
         when(s3.putObject(any(PutObjectRequest.class), any(RequestBody.class))).thenAnswer(inv -> {
             PutObjectRequest r = inv.getArgument(0);
             RequestBody b = inv.getArgument(1);
@@ -176,6 +186,10 @@ class TicketFlowTest {
         assertEquals(2, leer(mvc.perform(delete("/api/tickets/efs"))).get("archivosEliminados").asInt());
         assertEquals(0, leer(mvc.perform(get("/api/tickets/efs"))).size());
         assertEquals(2, leer(mvc.perform(get("/api/tickets/s3?eventoId=1"))).size());
+
+        // Semana 8: cada operación sobre los tickets se publicó en la cola 1
+        // (3 generados + 1 modificado + 1 eliminado + 1 subido manualmente)
+        verify(rabbit, times(6)).send(eq("tickets.exchange"), eq("ticket"), any(Message.class));
     }
 
     private JsonNode leer(ResultActions r) throws Exception {

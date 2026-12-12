@@ -1,6 +1,6 @@
 # Eventos API — Sistema de Gestión de Reservas de Eventos con Tickets
 
-CDY2204 Desarrollo Cloud Native · Semana 3: *Construyendo y desplegando una solución Cloud Native* · Semana 6: *gestión de usuario y componentes* ([ver sección Semana 6](#semana-6--api-gateway--azure-ad))
+CDY2204 Desarrollo Cloud Native · Semana 3: *Construyendo y desplegando una solución Cloud Native* · Semana 6: *gestión de usuario y componentes* ([ver sección Semana 6](#semana-6--api-gateway--azure-ad)) · Semana 8: *sistema asíncrono con colas* ([ver sección Semana 8](#semana-8--colas-rabbitmq--roles))
 
 Microservicio Spring Boot que gestiona eventos, reservas y **tickets personalizados**:
 
@@ -97,9 +97,87 @@ Importa la colección de la semana 6 y completa sus variables: `gatewayUrl`, `ec
 | 9 | Directo a la EC2 sin token | **401** de Spring Security |
 | 10 | Token falso | **401** |
 
+## Semana 8 · Colas RabbitMQ + roles
+
+```
+             (rol Tickets.Admin)                                   ┌──────────── EC2 (red Docker eventos-net) ────────────┐
+Postman ──► API Gateway (JWT Azure AD) ──► Spring Boot ── productor ──► RabbitMQ  cola 1: tickets.cola1               │
+                                           │                   │         (contenedor) cola 2: tickets.cola2.errores      │
+                                           │                   └── si falla la publicación ──► cola 2                    │
+                                           └── POST /api/cola/procesar (consumidor) ◄── cola 1                            │
+                                                  ├─ mensaje válido ──► tabla TICKET_REGISTRO_COLA                       │
+                                                  └─ mensaje inválido ──► cola 2 (con el motivo del error)               │
+                                                                                     └──────────────────────────────────────┘
+```
+
+- **Productor** ([TicketColaProducer.java](src/main/java/cl/duoc/eventos/service/TicketColaProducer.java)): cada operación sobre un ticket (`GENERADO`, `SUBIDO_S3`, `MODIFICADO`, `ELIMINADO`) se publica en la **cola 1**. Si la publicación falla, el ticket se envía a la **cola 2**.
+- **Consumidor** ([ColaService.java](src/main/java/cl/duoc/eventos/service/ColaService.java)): el endpoint adicional `POST /api/cola/procesar` lee la cola 1 y guarda cada mensaje en la tabla **`TICKET_REGISTRO_COLA`** (distinta a las de las sumativas anteriores). Los mensajes que no se pueden leer, validar o guardar van a la cola 2 con el motivo del error.
+- **Colas** ([RabbitConfig.java](src/main/java/cl/duoc/eventos/config/RabbitConfig.java)): exchange `tickets.exchange`; la cola 1 tiene la cola 2 como *dead-letter*.
+- **RabbitMQ en Docker**: el pipeline lo levanta en la EC2 (`rabbitmq:3.13-management`) en la misma red que la app. Localmente: `docker compose up --build`.
+- **2 roles** ([SecurityConfig.java](src/main/java/cl/duoc/eventos/config/SecurityConfig.java)): `Tickets.Descarga` solo puede usar `GET /api/tickets/descargar` y `GET /api/tickets/{id}/descargar`; `Tickets.Admin` puede usar el resto de los endpoints. Rol incorrecto → **403**.
+
+| Endpoint (rol Admin) | Descripción |
+|---|---|
+| `GET /api/cola/estado` | Mensajes pendientes en la cola 1 y la cola 2 |
+| `POST /api/cola/procesar?max=100` | **Endpoint adicional**: consume la cola 1 y guarda en la BD; los fallidos van a la cola 2 |
+| `GET /api/cola/registros` | Registros guardados en `TICKET_REGISTRO_COLA` |
+| `GET /api/cola/errores` | Mensajes de la cola 2 (se muestran sin quitarlos) |
+| `POST /api/cola/mensajes` | Publica un mensaje manual en la cola 1 (para probar el manejo de errores) |
+
+> **Azure AD B2C**: el tenant `cloudNative003b4.onmicrosoft.com` es un tenant de Azure AD B2C. En B2C el portal no muestra la opción *App roles*, por lo que los 2 roles se definen en el **Manifiesto** de la app `eventos-api` (propiedad `appRoles`) y se asignan a las apps cliente como *permisos de aplicación* con consentimiento de administrador.
+
+### 1. Roles en Azure AD
+
+En la app **`eventos-api`** (la API):
+
+1. **Manifiesto** → reemplaza `"appRoles": [],` por los dos roles (cada uno con un `id` GUID único y `allowedMemberTypes: ["Application"]`) → **Guardar**:
+
+   | Display name | Allowed member types | Value | Description |
+   |---|---|---|---|
+   | `Administrador de tickets` | Applications | `Tickets.Admin` | Todos los endpoints excepto descargar tickets |
+   | `Descarga de tickets` | Applications | `Tickets.Descarga` | Solo descargar tickets |
+
+Crea **dos apps cliente** (una por rol), cada una con **App registrations → New registration** (single tenant):
+
+2. `eventos-cliente-admin` y `eventos-cliente-descarga`. Copia el **Application (client) ID** de cada una.
+3. En cada una: **Certificates & secrets → New client secret** → copia el **Value**.
+4. En cada una: **API permissions → Add a permission → My APIs → eventos-api → Application permissions** → marca **solo su rol** (`Tickets.Admin` o `Tickets.Descarga`) → **Add permissions** → **Grant admin consent** → *Yes*.
+
+El token de cada cliente trae el claim `"roles": ["Tickets.Admin"]` o `"roles": ["Tickets.Descarga"]` (compruébalo en [jwt.ms](https://jwt.ms)).
+
+### 2. EC2
+
+1. Security group `sg-eventos-ec2` → regla de entrada **TCP 15672** desde *My IP* (consola de RabbitMQ).
+2. Si la instancia es `t2.micro` (1 GB) y la app y RabbitMQ no caben en memoria, agrega swap:
+   ```bash
+   sudo dd if=/dev/zero of=/swapfile bs=1M count=1024 && sudo chmod 600 /swapfile
+   sudo mkswap /swapfile && sudo swapon /swapfile
+   echo '/swapfile swap swap defaults 0 0' | sudo tee -a /etc/fstab
+   ```
+3. Haz push a `main`. El pipeline crea la red `eventos-net`, levanta RabbitMQ, genera sus credenciales en `~/eventos.env` (`RABBITMQ_DEFAULT_USER` / `RABBITMQ_DEFAULT_PASS`) y despliega la app.
+4. Consola de RabbitMQ: `http://<IP-EC2>:15672` (usuario y clave: `grep RABBITMQ ~/eventos.env` en la EC2) → **Queues**: `tickets.cola1` y `tickets.cola2.errores`.
+
+> **Oracle Cloud**: la tabla `TICKET_REGISTRO_COLA` se crea sola en la base configurada. Para usar Oracle Autonomous Database en vez de H2, copia el wallet a `~/wallet` en la EC2 y, en `~/eventos.env`, reemplaza `SPRING_PROFILES_ACTIVE=h2` por `DB_TNS_NAME`, `DB_USERNAME`, `DB_PASSWORD` y `TNS_ADMIN=/app/wallet`.
+
+### 3. API Gateway
+
+Se agregaron 5 rutas (`/api/cola/...`, 33 en total). En la API → **Volver a importar** (*Reimport*) → sube [apigateway/eventos-api-gateway.openapi.json](apigateway/eventos-api-gateway.openapi.json). El autorizador JWT valida el token; los roles los verifica Spring Security (el autorizador JWT de HTTP API solo evalúa scopes, no el claim `roles`).
+
+### 4. Postman
+
+Importa [postman/CDY2204-semana8-colas-roles.postman_collection.json](postman/CDY2204-semana8-colas-roles.postman_collection.json), completa `gatewayUrl`, `clientIdAdmin`, `clientSecretAdmin`, `clientIdDescarga` y `clientSecretDescarga`, y ejecuta las carpetas en orden:
+
+| Carpeta | Qué demuestra |
+|---|---|
+| 1. Autenticación | Un token por rol (Admin y Descarga) |
+| 2. Seguridad y roles | Sin token → 401; rol Descarga en endpoint de Admin → 403; rol Admin en descarga → 403 |
+| 3. Tickets (Admin) | Los 5 endpoints del caso; cada operación se publica en la cola 1 |
+| 4. Descarga (Descarga) | Descargar tickets por evento y por usuario |
+| 5. Colas | Estado → procesar cola 1 → registros en BD → mensaje inválido → cola 2 |
+
 ## Tecnologías
 
-Java 17 · Spring Boot 3.3 (Web, Validation, Data JPA, Actuator, Security + OAuth2 Resource Server) · Azure AD (Entra ID) · AWS API Gateway · Oracle Autonomous Database · AWS SDK v2 (S3) · Amazon EFS · OpenPDF · Docker · GitHub Actions · EC2
+Java 17 · Spring Boot 3.3 (Web, Validation, Data JPA, Actuator, Security + OAuth2 Resource Server, AMQP) · RabbitMQ · Azure AD (Entra ID) · AWS API Gateway · Oracle Autonomous Database · AWS SDK v2 (S3) · Amazon EFS · OpenPDF · Docker · GitHub Actions · EC2
 
 ## Estructura
 
